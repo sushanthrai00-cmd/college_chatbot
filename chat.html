@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>College Chatbot</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            transition: 0.3s;
+            margin: 0;
+            padding: 0;
+        }
+
+        body.dark {
+            background: #121212;
+            color: white;
+        }
+
+        #chatbox {
+            width: 400px;
+            max-width: 95%;
+            margin: 30px auto;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            transition: 0.3s;
+        }
+
+        body.dark #chatbox {
+            background: #1e1e1e;
+        }
+
+        #messages {
+            height: 250px;
+            overflow-y: auto;
+            border: 1px solid #ccc;
+            padding: 10px;
+            margin-bottom: 5px;
+        }
+
+        body.dark #messages {
+            border-color: #444;
+        }
+
+        #typing {
+            display: none;
+            font-size: 12px;
+            color: gray;
+            margin-bottom: 5px;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        input {
+            flex: 1;
+            padding: 8px;
+            min-width: 60%;
+        }
+
+        body.dark input {
+            background: #333;
+            color: white;
+            border: 1px solid #555;
+        }
+
+        button {
+            padding: 8px 10px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        @media (max-width: 480px) {
+            #messages {
+                height: 200px;
+            }
+            button {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="chatbox">
+    <h3>College Chatbot</h3>
+
+    <div id="messages"></div>
+    <div id="typing">Bot is typing...</div>
+
+    <div class="controls">
+        <input type="text" id="message" placeholder="Ask something..." />
+        <button onclick="sendMessage()">Send</button>
+        <button onclick="startVoice()">🎤</button>
+        <button onclick="toggleMute()" id="muteBtn">🔊</button>
+        <button onclick="toggleTheme()" id="themeBtn">🌙</button>
+        <button onclick="clearChat()">🧹</button>
+    </div>
+</div>
+
+<script>
+let isMuted = false;
+let darkMode = false;
+
+// ---------- ENTER KEY SEND ----------
+document.getElementById("message").addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+    }
+});
+
+// ---------- SEND MESSAGE ----------
+function sendMessage() {
+    let input = document.getElementById("message");
+    let message = input.value.trim();
+    if (!message) return;
+
+    let messages = document.getElementById("messages");
+    let typing = document.getElementById("typing");
+
+    messages.innerHTML += `<p><b>You:</b> ${message}</p>`;
+    messages.scrollTop = messages.scrollHeight;
+
+    input.value = "";
+    typing.style.display = "block";
+
+    fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message })
+    })
+    .then(res => res.json())
+    .then(data => {
+        typing.style.display = "none";
+        messages.innerHTML += `<p><b>Bot:</b> ${data.reply}</p>`;
+        messages.scrollTop = messages.scrollHeight;
+        if (!isMuted) speak(data.reply);
+    })
+    .catch(() => {
+        typing.style.display = "none";
+        messages.innerHTML += `<p><b>Bot:</b> Server error. Try again.</p>`;
+    });
+}
+
+// ---------- TEXT TO SPEECH ----------
+function speak(text) {
+    window.speechSynthesis.cancel();
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = "en-US";
+    window.speechSynthesis.speak(speech);
+}
+
+// ---------- VOICE INPUT ----------
+function startVoice() {
+    if (!('webkitSpeechRecognition' in window)) {
+        alert("Voice recognition not supported");
+        return;
+    }
+
+    const recognition = new webkitSpeechRecognition();
+    recognition.lang = "en-US";
+
+    recognition.onresult = function(event) {
+        document.getElementById("message").value =
+            event.results[0][0].transcript;
+        sendMessage();
+    };
+
+    recognition.start();
+}
+
+// ---------- MUTE ----------
+function toggleMute() {
+    isMuted = !isMuted;
+    document.getElementById("muteBtn").innerText = isMuted ? "🔇" : "🔊";
+    if (isMuted) window.speechSynthesis.cancel();
+}
+
+// ---------- DARK MODE ----------
+function toggleTheme() {
+    darkMode = !darkMode;
+    document.body.classList.toggle("dark");
+    document.getElementById("themeBtn").innerText = darkMode ? "☀️" : "🌙";
+}
+
+// ---------- CLEAR CHAT ----------
+function clearChat() {
+    document.getElementById("messages").innerHTML = "";
+    document.getElementById("typing").style.display = "none";
+    window.speechSynthesis.cancel();
+}
+</script>
+
+</body>
+</html>
